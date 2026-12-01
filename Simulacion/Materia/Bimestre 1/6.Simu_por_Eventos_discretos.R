@@ -69,7 +69,7 @@ sle1s <- function(TT){
   }
   return(list(TiemposArribo = A, TiemposSalida = D, TiempoExtra = Tp, Sistema  = Hist_ES, Eventos_tiempo = Hist_t))
 }
-set.seed(12345)
+
 res <- sle1s(TT = 50)
 Sistema <- res$Sistema
 eventos <- res$Eventos_tiempo
@@ -93,12 +93,15 @@ sle2s <- function(TT){
   ES <- c(0,0)
   TA <- Tllegada()
   T1 <- T2 <- Inf
-  while(t < TT || min(ES)>0){
+  while(TA <= TT || max(ES)>0){
     if(TA == min(TA, T1, T2)){ # Hay un arribo pero los nodos estan ocupados
       t <- TA
       NNA <- NNA + 1
       ES[1] <- ES[1] + 1
       TA <- t + Tllegada()
+      if(TA > TT){
+        TA <- Inf
+      }
       if(ES[1] == 1){
         T1 <- t + Tservicio()
       }
@@ -133,4 +136,25 @@ sle2s <- function(TT){
   return(list(ArriboS1 = A1, ArriboS2 = A2, Salidas = D))
 }
 
-sle2s(TT = 50)
+library(dplyr)
+gcs <- function(resultado){
+  df1 <- data.frame(Tiempo = resultado$ArriboS1, Marca = 1, Servidor  = 0)
+  df2 <- data.frame(Tiempo = resultado$ArriboS2, Marca = -1, Servidor  = 1)
+  df3 <- data.frame(Tiempo = resultado$Salidas, Marca = -1, Servidor  = 2)
+  df <- rbind(df1, df2, df3)
+  # Sujetos en espera - Servidor 1
+  dfs1 <- df |> dplyr::filter(Servidor %in% c(0,1)) |> 
+      dplyr::arrange(Tiempo) |>
+      mutate(Clientes = cumsum(Marca), EnEspera = pmax(0, Clientes - 1)) |> 
+      dplyr::select(Tiempo, Clientes, EnEspera)
+  # Sujetos en espera - Servidor 2
+  dfs2 <- df |> dplyr::filter(Servidor %in% c(1,2)) |> 
+      dplyr::arrange(Tiempo) |>
+      mutate(Clientes = cumsum(Marca), EnEspera = pmax(0, Clientes - 1)) |> 
+      dplyr::select(Tiempo, Clientes, EnEspera)
+  return(list(dfs1, dfs2))
+}
+
+res <- gcs(sle2s(TT = 50))
+plot(res[[1]]$Tiempo, res[[1]]$EnEspera, type = "s", col = "red", xlab = "Tiempo", ylab = "Servidores", main= "Clientes en S1")
+#plot(res[[2]]$Tiempo, res[[2]]$EnEspera, type = "s", col = "red", xlab = "Tiempo", ylab = "Servidores", main= "Clientes en S2")
