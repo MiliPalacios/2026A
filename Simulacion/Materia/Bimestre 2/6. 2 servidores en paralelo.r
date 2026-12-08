@@ -112,33 +112,16 @@ while(TA < TT || ES[1] > 0){
       T1 <- t +  Tservicio1()
     } else if (ES[1] == 1 & ES[2] != 0){
       ES[1] <- 2
-      ES[3] <- NNA
+      ES[2] <- NNA
       T2 <- t + Tservicio2()
     } else if(ES[1] == 1 & ES[3] != 0){
-        ES[1] <- 2
-        ES[2] <- NNA
-        T1 <- t + Tservicio1()
-    } else if(ES[1] == 1 & ES[4] != 0){
-        ES[1] <- 2
-        ES[2] <- NNA
-        T1 <- t + Tservicio1()
-     } else if(ES[1] == 2 & ES[2] == 0){
-        ES[1] <- 3
-        ES[2] <- NNA
-        T1 <- t + Tservicio1()
-     } else if(ES[1] == 2 & ES[3] == 0){
-        ES[1] <- 3
-        ES[3] <- NNA
-        T2 <- t + Tservicio2()
-     } else if(ES[1] == 2 & ES[4] == 0){
-        ES[1] <- 3
-        ES[4] <- NNA
-        T3 <- t + Tservicio3()
+      ES[1] <- 2
+      ES[4] <- NNA
+      T3 <- t + Tservicio3()
      } else {
         ES[1] <- ES[1] + 1
         ES <- c(ES, NNA)
      }
-
       if(TA > TT){
         TA <- Inf
       }
