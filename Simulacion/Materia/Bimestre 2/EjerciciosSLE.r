@@ -1,15 +1,18 @@
 ## Sistemas de línea de espera
+# Milena Palacios
+library(fitdistrplus)
+library(tidyverse)
+
+ls("package:fitdistrplus")
 
 # Tiempo de arribo y atención
-setwd("c:/Users/math.epn.edu.ec/Desktop/Milena/Simulacion/Materia/Bimestre 2/")
+#setwd("c:/Users/math.epn.edu.ec/Desktop/Milena/Simulacion/Materia/Bimestre 2/")
+setwd("C:/Users/Milena/Desktop/2026A/Simulacion/Materia/Bimestre 2/")
 tiempos <- read_csv("registros_ventanilla_banco.csv")
 tiempos$tiempo_interarribo <- as.numeric(hms(diff(c(hms::as.hms("08:30:00"), 
                                                     tiempos$hora_llegada))), unit = "mins")
 hist(tiempos$tiempo_interarribo, breaks = 20)
 hist(tiempos$tiempo_atencion_min, breaks = 20)
-
-library(fitdistrplus)
-ls("package:fitdistrplus")
 
 # Promedio de tiempos de atención
 mean(tiempos$tiempo_atencion_min)
@@ -25,7 +28,6 @@ val_teo2 <- rgamma(247, shape = 2.1004717, rate = 0.4697754)
 ks.test(tiempos$tiempo_atencion_min, val_teo2)
 # Conclusión: los datos no provienen de una distribución exponencial
 
-library(tidyverse)
 # Funciones de distribución empíricas
 df <- data.frame(
       distribucion = c(rep(0, 247), rep(1, 247)),
@@ -113,6 +115,10 @@ Tservicio1 <- function(){
 # Función de tiempos de servicio S2
 Tservicio2 <- function(){
       return(rgamma(1, shape = 2.1004717, rate = 0.4697754))
+}
+# Función de tiempos de servicio S3
+Tservicio3 <- function(){
+  return(rgamma(1, shape = 2.1004717, rate = 0.4697754))
 }
 
 # Sistema con 2 servidores
@@ -210,30 +216,204 @@ sle2p(TT = 8.5*60) # Ejecucio de 1 dia
 # Tiempo de espera = Tiempo de salida - tiempo de arribo - tiempo de duracion
 n_dias <- 5 
 t_sim <- 8.5 * 60
-tiempo_espera <- longitud_cola <- uso_cajero <- minutos_extra <- c()
+tiempo_espera <- uso_cajero <- minutos_extra <- Salidas <- vector("list", n_dias)
+longitud_cola <- tiempo_evacuar_fila <- c()
 for (d in 1:n_dias) {
   sim <- sle2p(TT = t_sim)
-  espera <- sim$TSalidas - sim$TArribo - sim$Duracion
+  Salidas[[d]] <- sim$TSalida
+  tiempo_evacuar_fila <- c(tiempo_evacuar_fila, max(sim$TSalida) - t_sim)
   longitud_cola <- c(longitud_cola, length(espera[espera !=0]))
-  tiempo_espera <- c(tiempo_espera, espera)
-  uso_cajero <- c(uso_cajero, sim$Servidor)
+  espera <- sim$TSalida - sim$TArribo - sim$Duracion
+  tiempo_espera[[d]] <- espera
+  uso_cajero[[d]] <- sim$Servidor
   mins <- sim$TSalida[sim$TSalida > t_sim] - t_sim
-  minutos_extra <- c(minutos_extra, mins)
+  minutos_extra[[d]] <- mins
 }
-paste("Tiempo promedio de espera en la cola: ", mean(tiempo_espera[tiempo_espera!=0]))
+
+esperas_vec <- unlist(tiempo_espera)
+servidores_vec <- unlist(uso_cajero)
+minutos_vec <- unlist(minutos_extra)
+
+paste("Tiempo promedio de espera en la cola: ", mean(esperas_vec[esperas_vec!=0]))
 paste("Longitud promedio de la cola: ", mean(longitud_cola))
-paste("Procentaje de utilizacion del cajero 1: ", sum(uso_cajero == 1) / length(uso_cajero) *100, " %")
-paste("Procentaje de utilizacion del cajero 2: ", sum(uso_cajero == 2) / length(uso_cajero) *100, " %")
-paste("Probilidad de espera: ", sum(tiempo_espera !=0) /length(tiempo_espera))
-paste("Tiempo Extra de promedio diario: ", mean(minutos_extra))
+paste("Procentaje de utilizacion del cajero 1: ", sum(servidores_vec == 1) / length(servidores_vec) *100, " %")
+paste("Procentaje de utilizacion del cajero 2: ", sum(servidores_vec == 2) / length(servidores_vec) *100, " %")
+paste("Probilidad de espera: ", sum(esperas_vec !=0) /length(esperas_vec))
+paste("Tiempo Extra de promedio: ", mean(minutos_vec))
 
 # 5. Calcule cuántos clientes quedarían sin atender si se cerrara la puerta y se detuviera el servicio exactamente a las
 # 17:00, frente al tiempo extra real requerido para evacuar la fila.
-length(minutos_extra) # Necesito por dia
-
+for (d in 1:n_dias) {
+  cat("\n\n---------- DIA ", d, "----------")
+  cat("\nClientes sin atender:", sum(Salidas[[d]] > t_sim))
+  cat("\nTiempo extra real requerido para evacuar la fila:", tiempo_evacuar_fila[d])
+}
 
 # 6. Evalúe abrir una tercera ventanilla únicamente durante las horas pico o durante toda la jornada. Compare el costo 
 # adicional de la tercera ventanilla frente a la reducción en el tiempo promedio de espera y en horas extra.
 
+sle3p <- function(TT){
+  t <- NNA <- C1 <- C2 <- C3 <- 0
+  ES <- c(0)
+  A <- D <- S <- Tiempos <- c()
+  TA <- Tllegada()
+  T1 <- T2 <- T3 <- Inf
+  while(TA < TT || ES[1] > 0){
+    # Caso 1
+    if(TA  == min(TA, T1, T2, T3)){
+      t <- TA
+      NNA <- NNA + 1
+      TA <- t + Tllegada()
+      A[NNA] <- t
+      if(ES[1] == 0){
+        ES <- c(1, NNA, 0, 0)
+        TS1 <- Tservicio1()
+        T1 <- t + TS1
+        Tiempos[NNA] <- TS1
+      } else if (ES[1] == 1 & ES[2] != 0){
+        ES[1] <- 2
+        ES[3] <- NNA
+        TS2 <- Tservicio2()
+        T2 <- t + TS2
+        Tiempos[NNA] <- TS2
+      } else if(ES[1] == 1 & ES[3] != 0){
+        ES[1] <- 2
+        ES[4] <- NNA
+        TS3 <- Tservicio2()
+        T3 <- t + TS3
+        Tiempos[NNA] <- TS3
+      } else if(ES[1] == 1 & ES[4] != 0){
+        ES[1] <- 2
+        ES[2] <- NNA
+        TS1 <- Tservicio1()
+        T1 <- t + TS1
+        Tiempos[NNA] <- TS1
+      } else if(ES[1] == 2 & ES[2] != 0 & ES[3] != 0){
+        ES[1] <- 3
+        ES[4] <- NNA
+        TS3 <- Tservicio2()
+        T3 <- t + TS3
+        Tiempos[NNA] <- T3
+      } else if(ES[1] == 2 & ES[2] != 0 & ES[4] != 0){
+        ES[1] <- 3
+        ES[3] <- NNA
+        TS2 <- Tservicio2()
+        T2 <- t + TS2
+        Tiempos[NNA] <- TS2
+      } else if(ES[1] == 2 & ES[3] != 0 & ES[4] != 0){
+        ES[1] <- 3
+        ES[2] <- NNA
+        TS1 <- Tservicio1()
+        T1 <- t + TS1
+        Tiempos[NNA] <- TS1
+      } else {
+        ES[1] <- ES[1] + 1
+        ES <- c(ES, NNA)
+      }
+      if(TA > TT){
+        TA <- Inf
+      }
+    }
+    
+    # Caso 2
+    if(T1  == min(TA, T1, T2, T3)){
+      t <- T1
+      C1 <- C1 + 1
+      D[ES[2]] <- t
+      S[ES[2]] <- 1
+      if(ES[1] == 1){
+        ES <- c(0)
+        T1 <- Inf
+      } else if(ES[1] == 2){
+        ES[1] <- 1
+        ES[2] <- 0
+        T1 <- Inf
+      } else if(ES[1] == 3){
+        ES[1] <- 2
+        ES[2] <- 0
+        T1 <- Inf
+      } else {
+        ES[1] <- ES[1] - 1
+        ES[2] <- ES[5]
+        ES <- ES[-5] # Eliminamos la quinta posicion
+        TS1 <- Tservicio1()
+        T1 <- t + TS1
+        Tiempos[ES[2]] <- TS1
+      }
+    }
+    
+    # Caso 3
+    if(T2  == min(TA, T1, T2, T3)){
+      t <- T2
+      C2 <- C2 + 1
+      D[ES[3]] <- t # Registra la salida del servidor 2
+      S[ES[3]] <- 2
+      if(ES[1] == 1){
+        ES <- c(0)
+        T2 <- Inf
+      } else if(ES[1] == 2){
+        ES[1] <- 1
+        ES[3] <- 0
+        T2 <- Inf
+      } else if(ES[1] == 3){
+        ES[1] <- 2
+        ES[3] <- 0
+        T2 <- Inf
+      } else {
+        ES[1] <- ES[1] - 1
+        ES[3] <- ES[5]
+        ES <- ES[-5] # Eliminamos la quinta posicion
+        TS2 <- Tservicio2()
+        T2 <- t + TS2
+        Tiempos[ES[3]] <- TS2
+      }
+    }
+    
+    # Caso 4
+    if(T3  == min(TA, T1, T2, T3)){
+      t <- T3
+      C3 <- C3 + 1
+      D[ES[4]] <- t # Registra la salida del servidor 2
+      S[ES[4]] <- 3
+      if(ES[1] == 1){
+        ES <- c(0)
+        T3 <- Inf
+      } else if(ES[1] == 2){
+        ES[1] <- 1
+        ES[4] <- 0
+        T3 <- Inf
+      } else if(ES[1] == 3){
+        ES[1] <- 2
+        ES[4] <- 0
+        T3 <- Inf
+      } else {
+        ES[1] <- ES[1] - 1
+        ES[4] <- ES[5]
+        ES <- ES[-5] # Eliminamos la quinta posicion
+        TS3 <- Tservicio3()
+        T3 <- t + TS3
+        Tiempos[ES[4]] <- TS3
+      }
+    }
+  }
+  return(list(TArribo = A, TSalida = D, Servidor = S, Duracion = Tiempos))
+}
+
+n_dias <- 5 
+t_sim <- 8.5 * 60
+tiempo_espera <- minutos_extra <- vector("list", n_dias)
+for (d in 1:n_dias) {
+  sim <- sle3p(TT = t_sim)
+  tiempo_espera[[d]] <- sim$TSalida - sim$TArribo - sim$Duracion
+  mins <- sim$TSalida[sim$TSalida > t_sim] - t_sim
+  minutos_extra[[d]] <- mins
+}
+
+esperas_vec <- unlist(tiempo_espera)
+esperas_vec <- esperas_vec[esperas_vec > 1e-16] # Filtramos valores mayores al epsilon machine
+minutos_vec <- unlist(minutos_extra)
+
+paste("Tiempo promedio de espera en la cola: ", mean(esperas_vec[esperas_vec!=0]))
+paste("Tiempo Extra de promedio: ", mean(minutos_vec))
 
 
