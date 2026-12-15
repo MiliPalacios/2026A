@@ -208,7 +208,7 @@ sle2p <- function(TT){
       return(list(TArribo = A, TSalida = D, Servidor = S, Duracion = Tiempos))
 }
 
-sle2p(TT = 8.5*60) # Ejecucio de 1 dia
+sle2p(TT = 8.5*60) # Ejecucion de 1 dia
 
 # 4. Estime para la semana: tiempo promedio de espera en cola, longitud promedio de cola, porcentaje de utilización de 
 # cada cajero, probabilidad de espera y minutos de tiempo extra diario promedio.
