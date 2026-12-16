@@ -113,7 +113,7 @@ desviacion <- 0
 resultados <- c()       
 condicion <- TRUE
 system.time(while(condicion){
-  resultados <- c(resultados, max(sle2p(TT = 8*60)$TSalida    ))
+  resultados <- c(resultados, max(sle2p(TT = 8*60)$TSalida))
   if(ejecuciones >= 30){
     desviacion <- sd(resultados)
     if(qnorm(0.975)*desviacion/sqrt(ejecuciones) < 0.25){
@@ -126,3 +126,42 @@ length(resultados)
 sd(resultados)
 qnorm(0.975)*desviacion/sqrt(ejecuciones)
 
+# Proceso que actualiza la media y desviación con el dato nuevo obtenido en la última iteración
+while(condicion){
+  resultados <- c(resultados, max(sle2p(TT = 8*60)$TSalida))
+  if(ejecuciones == 30){
+    media_ini <- mean(resultados)
+    sd_ini <- sd(resultados)
+  }
+  if(ejecuciones > 30){
+    media_new <- media_ini + (resultados[ejecuciones + 1] - media_ini) /(ejecuciones + 1)
+    sd_new <- sqrt((1 -1/resultados)*sd_ini^2 + (ejecuciones + 1)*(media_new - media_ini)^2)
+    if(qnorm(0.975)*desviacion/sqrt(ejecuciones) < 0.25){
+      condicion <- FALSE
+    }
+    media_ini <- media_new
+    sd_ini <- sd_new
+  }
+  ejecuciones <- ejecuciones + 1
+}
+
+# Variables aleatorias Bernoulli
+# Si un cliente está en el sistema a las 17:30, su tiempo de salida debe ser superior a 510
+# Estamos interesados en estimar la probabilidad de que haya un cliente a las 17:30
+d <- 0.002
+condicion <- TRUE
+va <- c()
+ejecuciones <- 0
+
+while(condicion){
+  va <- c(va, any(sle2p(TT = 8*60)$TSalida > 510)*1)
+  if(ejecuciones >=30){
+    pk <- mean(va)
+    if(sqrt(pk*(1-pk)/ejecuciones) < d){
+      condicion <- FALSE
+    }
+  }
+  ejecuciones <- ejecuciones + 1
+}
+pk # Probabilidad buscada
+ejecuciones
