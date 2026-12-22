@@ -165,3 +165,57 @@ while(condicion){
 }
 pk # Probabilidad buscada
 ejecuciones
+
+# Intervalo de confianza al 95% para el tiempo medio de espera de los clientes
+# en el sisitema que no sea superior a 20 segundos
+# Nivel de confianza: 95%
+# l: 20 segundos (1/3 minutos)
+condicion <- TRUE
+tiempos_espera <- c()
+iteraciones <- 0
+error <- 1/3
+while(condicion){
+      res <- sle2p(TT = 8*60)
+      tiempos_espera <- c(tiempos_espera, mean(res$TSalida - res$TArribo - res$Duracion))
+      if(iteraciones >= 30){
+            tiempo_medio <- mean(tiempos_espera)
+            tiempo_sd <- sd(tiempos_espera)
+            if(2*qnorm(0.975)*tiempo_sd /sqrt(iteraciones) < error){
+                  condicion <- FALSE
+            }
+      }
+      if(!condicion){
+            cat("El intervalo de confianza al 95% para el tiempo medio de espera es: ")
+            cat("[", tiempo_medio - qnorm(0.975)*tiempo_sd/sqrt(iteraciones), " ; ", tiempo_medio + qnorm(0.975)*tiempo_sd/sqrt(iteraciones), "]")
+      }
+      iteraciones <- iteraciones + 1
+}
+
+# Intervalos de confianza al 95% para los tiempos de trabajo de los 2 servidores
+# Error: 20 segundos (1/3 minutos)
+condicion <- TRUE
+iteraciones <- 0
+tiempos_S1 <- c()
+tiempos_S2 <- c()
+while(condicion){
+      res <- sle2p(TT = 8*60)
+      tiempos_S1 <- c(tiempos_S1, mean(res$Duracion[res$Servidor == 1]))
+      tiempos_S2 <- c(tiempos_S2, mean(res$Duracion[res$Servidor == 2]))
+      if(iteraciones >= 30){
+            media_tiempo_S1 <- mean(tiempos_S1)
+            media_tiempo_S2 <- mean(tiempos_S2)
+            sd_tiempo_S1 <- sd(tiempos_S1)
+            sd_tiempo_S2 <- sd(tiempos_S2)
+            if(2*qnorm(0.975)*sd_tiempo_S1 /sqrt(iteraciones) < error & 2*qnorm(0.975)*sd_tiempo_S2 /sqrt(iteraciones) < error){
+                  condicion <- FALSE
+            }
+      }
+      if(!condicion){
+            cat("El intervalo de confianza al 95% para el tiempo de atención del Servidor 1: ")
+            cat("[", media_tiempo_S1 - qnorm(0.975)*sd_tiempo_S1/sqrt(iteraciones), " ; ", media_tiempo_S1 + qnorm(0.975)*sd_tiempo_S1/sqrt(iteraciones), "]")
+            cat("\nEl intervalo de confianza al 95% para el tiempo de atención del Servidor 2: ")
+            cat("[", media_tiempo_S2 - qnorm(0.975)*sd_tiempo_S2/sqrt(iteraciones), " ; ", media_tiempo_S2 + qnorm(0.975)*sd_tiempo_S2/sqrt(iteraciones), "]")
+      }
+      iteraciones <- iteraciones + 1
+}
+
