@@ -1,3 +1,18 @@
+Tllegada <- function(){
+      return(rgamma(1, shape = 2.631521, rate = 1.280327))
+}
+# Función de tiempos de servicio S1
+Tservicio1 <- function(){
+      return(rgamma(1, shape = 2.1004717, rate = 0.4697754))
+}
+# Función de tiempos de servicio S2
+Tservicio2 <- function(){
+      return(rgamma(1, shape = 2.1004717, rate = 0.4697754))
+}
+Tservicio3 <- function(){
+      return(rgamma(1, shape = 2.1004717, rate = 0.4697754))
+}
+
 #######################
 # 1 servidor en serie #
 #######################
